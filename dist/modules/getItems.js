@@ -6,7 +6,9 @@ Object.defineProperty(exports, "__esModule", { value: true });
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
 const path_1 = __importDefault(require("path"));
 const fs_1 = __importDefault(require("fs"));
-const cheerio_httpcli_1 = __importDefault(require("cheerio-httpcli"));
+const css_select_1 = require("css-select");
+const domutils_1 = require("domutils");
+const fetchDocument_1 = __importDefault(require("./fetchDocument"));
 const zipFiles_1 = __importDefault(require("./zipFiles"));
 const downloadFile_1 = __importDefault(require("./downloadFile"));
 const csv_shiftJis_1 = __importDefault(require("./csv_shiftJis"));
@@ -72,10 +74,9 @@ const getItems = async (inputpostIds, res) => {
                 isError: false,
             };
             try {
-                const result = await cheerio_httpcli_1.default.fetch(`${baseURL}${itemURL}/`);
-                const { $ } = result;
-                const pageTitle = $("title").text();
-                const targetThumb = $(".eye-catch img");
+                const nodes = await (0, fetchDocument_1.default)(`${baseURL}${itemURL}/`);
+                const pageTitle = (0, domutils_1.textContent)((0, css_select_1.selectAll)("title", nodes));
+                const targetThumb = (0, css_select_1.selectOne)(".eye-catch img", nodes);
                 let pathList = [];
                 let postTitle = "";
                 let postId = "";
@@ -84,8 +85,8 @@ const getItems = async (inputpostIds, res) => {
                 resultItem.url = `${baseURL}${itemURL}/`;
                 try {
                     // サムネイル情報取得
-                    if (targetThumb.first().length > 0) {
-                        resultItem.thumbName = targetThumb.attr("src") ?? "";
+                    if (targetThumb) {
+                        resultItem.thumbName = (0, domutils_1.getAttributeValue)(targetThumb, "src") ?? "";
                         pathList = resultItem.thumbName.split("/");
                         thumbName = pathList[pathList.length - 1];
                         await getThumbnail(resultItem.thumbName, dateNowString);
@@ -96,9 +97,9 @@ const getItems = async (inputpostIds, res) => {
                     // タイトル取得
                     postTitle = pageTitle.trim().split("|")[0];
                     // 記事ID取得
-                    const postElement = $('[id^="post-"]').first();
-                    if (postElement && postElement.length > 0) {
-                        postId = postElement.attr("id")?.replace("post-", "") ?? "";
+                    const postElement = (0, css_select_1.selectOne)('[id^="post-"]', nodes);
+                    if (postElement) {
+                        postId = (0, domutils_1.getAttributeValue)(postElement, "id")?.replace("post-", "") ?? "";
                     }
                     // 商品情報をオブジェクトに格納
                     resultItem.postTitle = postTitle;

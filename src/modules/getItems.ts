@@ -3,7 +3,10 @@ process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
 import { Request, Response, NextFunction } from "express";
 import path from "path";
 import fs from "fs";
-import client from "cheerio-httpcli";
+import { selectAll, selectOne } from "css-select";
+import type { AnyNode, Element } from "domhandler";
+import { getAttributeValue, textContent } from "domutils";
+import fetchDocument from "./fetchDocument";
 import zipFiles from "./zipFiles";
 import downloadFile from "./downloadFile";
 import csvWrite from "./csv_shiftJis";
@@ -114,11 +117,10 @@ const getItems = async (inputpostIds: string, res: Response) => {
         };
 
         try {
-          const result = await client.fetch(`${baseURL}${itemURL}/`);
-          const { $ } = result;
+          const nodes = await fetchDocument(`${baseURL}${itemURL}/`);
 
-          const pageTitle = $("title").text();
-          const targetThumb = $(".eye-catch img");
+          const pageTitle = textContent(selectAll("title", nodes));
+          const targetThumb = selectOne<AnyNode, Element>(".eye-catch img", nodes);
           let pathList = [];
           let postTitle = "";
           let postId = "";
@@ -129,8 +131,8 @@ const getItems = async (inputpostIds: string, res: Response) => {
 
           try {
             // サムネイル情報取得
-            if (targetThumb.first().length > 0) {
-              resultItem.thumbName = targetThumb.attr("src") ?? "";
+            if (targetThumb) {
+              resultItem.thumbName = getAttributeValue(targetThumb, "src") ?? "";
               pathList = resultItem.thumbName.split("/");
               thumbName = pathList[pathList.length - 1];
 
@@ -141,9 +143,9 @@ const getItems = async (inputpostIds: string, res: Response) => {
             // タイトル取得
             postTitle = pageTitle.trim().split("|")[0];
             // 記事ID取得
-            const postElement = $('[id^="post-"]').first();
-            if (postElement && postElement.length > 0) {
-              postId = postElement.attr("id")?.replace("post-", "") ?? "";
+            const postElement = selectOne<AnyNode, Element>('[id^="post-"]', nodes);
+            if (postElement) {
+              postId = getAttributeValue(postElement, "id")?.replace("post-", "") ?? "";
             }
 
             // 商品情報をオブジェクトに格納
